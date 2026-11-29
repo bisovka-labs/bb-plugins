@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-default-machine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "bb": ">=0.50",
@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Default Machine",
-    "description": "Новые треды по умолчанию открываются на выбранной машине, а не на машине сервера bb; вручную машину можно сменить как обычно.",
+    "description": "Новые треды открываются на первой по списку машине, где есть проект, а не на машине сервера bb; вручную машину можно сменить как обычно.",
     "branding": {
       "icon": "Laptop"
     },
@@ -27,5 +27,8 @@
     "@types/react": "^19.0.0",
     "typescript": "^5.7.0"
   },
-  "author": "Eugene Bisovka"
+  "author": "Eugene Bisovka",
+  "scripts": {
+    "test": "node --test pick.test.ts"
+  }
 }

@@ -8,11 +8,11 @@ browser or another computer it falls back to the machine that runs the bb
 server. When the server lives on a box without your projects, every new
 thread starts there with an empty environment.
 
-Default Machine picks one machine, set in its settings, for every new thread
-instead. The machine picker still works: choose another machine and it stays
-chosen for that draft.
+Default Machine takes an ordered list of machines and starts each new thread
+on the first one that is connected and has the project. The machine picker
+still works: choose another machine and it stays chosen for that draft.
 
 ## Setup
 
-Set **Machine** to a machine name or id from `bb machine list`. Empty keeps
-bb's own behaviour.
+Set **Machines** to machine names or ids from `bb machine list`,
+comma-separated, best first. Empty keeps bb's own behaviour.

@@ -146,7 +146,7 @@
     {
       "id": "default-machine",
       "displayName": "Default Machine",
-      "description": "Новые треды по умолчанию открываются на выбранной машине, а не на машине сервера bb; вручную машину можно сменить как обычно.",
+      "description": "Новые треды открываются на первой по списку машине, где есть проект, а не на машине сервера bb; вручную машину можно сменить как обычно.",
       "icon": "Laptop",
       "author": {
         "name": "Eugene Bisovka",
@@ -160,7 +160,7 @@
           "subdir": "default-machine"
         }
       },
-      "overview": "Start new threads on the machine that has your checkouts, even when the bb\nserver runs somewhere else.\n\n## What you get\n\nbb opens a new thread on the machine whose app you are in. From a phone, a\nbrowser or another computer it falls back to the machine that runs the bb\nserver. When the server lives on a box without your projects, every new\nthread starts there with an empty environment.\n\nDefault Machine picks one machine, set in its settings, for every new thread\ninstead. The machine picker still works: choose another machine and it stays\nchosen for that draft.\n\n## Setup\n\nSet **Machine** to a machine name or id from `bb machine list`. Empty keeps\nbb's own behaviour.\n"
+      "overview": "Start new threads on the machine that has your checkouts, even when the bb\nserver runs somewhere else.\n\n## What you get\n\nbb opens a new thread on the machine whose app you are in. From a phone, a\nbrowser or another computer it falls back to the machine that runs the bb\nserver. When the server lives on a box without your projects, every new\nthread starts there with an empty environment.\n\nDefault Machine takes an ordered list of machines and starts each new thread\non the first one that is connected and has the project. The machine picker\nstill works: choose another machine and it stays chosen for that draft.\n\n## Setup\n\nSet **Machines** to machine names or ids from `bb machine list`,\ncomma-separated, best first. Empty keeps bb's own behaviour.\n"
     },
     {
       "id": "dictation-pause",
