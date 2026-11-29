@@ -25,7 +25,9 @@ const LABELS = [
   "Send voice input",
 ];
 const VOICE_BUTTON = LABELS.map((l) => `button[aria-label="${l}"]:not(:disabled)`).join(", ");
-const PHOTO_BUTTON = 'form[data-promptbox] button[aria-label="Attach photos"]:not(:disabled)';
+// The photo-button bb.app patch labels it "Attach photos" or, since it also takes
+// videos, "Attach photos or videos".
+const PHOTO_BUTTON = 'form[data-promptbox] button[aria-label^="Attach photos"]:not(:disabled)';
 const TAP_BUTTON = `${VOICE_BUTTON}, ${PHOTO_BUTTON}`;
 const SLOP_PX = 10; // finger movement that turns a tap into a scroll
 const LATE_CLICK_MS = 1000;

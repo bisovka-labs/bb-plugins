@@ -15,6 +15,7 @@
         "copy-code",
         "copy-file",
         "copy-image",
+        "default-machine",
         "dictation-pause",
         "duo-layout",
         "handoff",
@@ -141,6 +142,25 @@
           "subdir": "copy-image"
         }
       }
+    },
+    {
+      "id": "default-machine",
+      "displayName": "Default Machine",
+      "description": "Новые треды по умолчанию открываются на выбранной машине, а не на машине сервера bb; вручную машину можно сменить как обычно.",
+      "icon": "Laptop",
+      "author": {
+        "name": "Eugene Bisovka",
+        "github": "bisovka-labs",
+        "url": "https://github.com/bisovka-labs"
+      },
+      "source": {
+        "git": {
+          "url": "https://github.com/bisovka-labs/bb-plugins.git",
+          "ref": "main",
+          "subdir": "default-machine"
+        }
+      },
+      "overview": "Start new threads on the machine that has your checkouts, even when the bb\nserver runs somewhere else.\n\n## What you get\n\nbb opens a new thread on the machine whose app you are in. From a phone, a\nbrowser or another computer it falls back to the machine that runs the bb\nserver. When the server lives on a box without your projects, every new\nthread starts there with an empty environment.\n\nDefault Machine picks one machine, set in its settings, for every new thread\ninstead. The machine picker still works: choose another machine and it stays\nchosen for that draft.\n\n## Setup\n\nSet **Machine** to a machine name or id from `bb machine list`. Empty keeps\nbb's own behaviour.\n"
     },
     {
       "id": "dictation-pause",

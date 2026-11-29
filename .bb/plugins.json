@@ -28,6 +28,10 @@
       "source": "./copy-image"
     },
     {
+      "name": "default-machine",
+      "source": "./default-machine"
+    },
+    {
       "name": "dictation-pause",
       "source": "./dictation-pause"
     },
