@@ -183,7 +183,7 @@
     {
       "id": "duo-layout",
       "displayName": "Duo Layout",
-      "description": "bb на iPhone Duo во всех четырёх положениях: кнопки под большой палец у края экрана, пропорции как в новом Telegram, «назад» с числом непрочитанных. На маке вид не меняется.",
+      "description": "bb на iPhone Duo во всех четырёх положениях: кнопки под большой палец у края экрана, пропорции как в новом Telegram, «назад» с числом непрочитанных. На маке и обычном iPhone вид не меняется.",
       "icon": "TabletSmartphone",
       "author": {
         "name": "Eugene Bisovka",

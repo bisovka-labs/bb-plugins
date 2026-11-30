@@ -46,6 +46,15 @@ const COLUMN = "data-duo-column";
 const COLUMN_PX = 72;
 const COLUMN_MIN_PX = 560;
 const TOUCH = "(pointer: coarse)";
+// The Duo's screens are close to square: 466 x 678 pt folded, 669 x 951 pt
+// open (both about 0.7). An ordinary iPhone is about 0.46, so a narrow touch
+// screen below this ratio is a regular phone and keeps bb's own layout in
+// every orientation. iPads (about 0.75) keep the plugin.
+const DUO_MIN_RATIO = 0.6;
+
+function duoShaped() {
+  return Math.min(screen.width, screen.height) / Math.max(screen.width, screen.height) >= DUO_MIN_RATIO;
+}
 const DECIDE_PX = 10; // movement before choosing between swipe and scroll
 const TOGGLE_PX = 72; // horizontal travel that moves one pane
 const EDGE_PX = 24; // touches starting this close to the left edge stay with iOS
@@ -241,6 +250,7 @@ function moreTargets() {
 }
 
 function mount({ signal }: { signal: AbortSignal }) {
+  if (!duoShaped()) return;
   const root = document.documentElement;
   const query = window.matchMedia(WIDE_TOUCH);
 
