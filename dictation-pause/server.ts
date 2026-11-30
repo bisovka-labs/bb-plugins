@@ -4,7 +4,10 @@
 // media-control (brew install media-control) talks to macOS Now Playing, so it
 // works for Spotify, Music, YouTube in a browser and anything else that shows
 // up in Control Center. Resume only plays what this plugin paused itself.
+// When the bb server runs elsewhere (Linux, or a Mac without media-control)
+// there is nothing to pause, so both calls do nothing.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
@@ -18,6 +21,7 @@ export const rpcContract = defineRpcContract({
 });
 
 export default function plugin(bb: BbPluginApi) {
+  const available = process.platform === "darwin" && existsSync(MEDIA_CONTROL);
   let pausedByUs = false;
   // Start and stop can arrive back to back; handle them in order.
   let queue: Promise<unknown> = Promise.resolve();
@@ -36,7 +40,7 @@ export default function plugin(bb: BbPluginApi) {
   bb.rpc.register(rpcContract, {
     pause: () =>
       serial(async () => {
-        if (pausedByUs || !(await isPlaying())) return { paused: false };
+        if (!available || pausedByUs || !(await isPlaying())) return { paused: false };
         await run(MEDIA_CONTROL, ["pause"], { timeout: 5000 });
         pausedByUs = true;
         bb.log.info("paused playback for dictation");

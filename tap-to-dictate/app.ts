@@ -14,6 +14,11 @@
 // the prompt box during the tap, so the keyboard stays up, then hands focus
 // back to the editor once it is editable again. iOS allows that programmatic
 // focus because the keyboard is already open.
+//
+// bb records in the first format MediaRecorder supports, trying audio/webm
+// first. iOS WebKit's WebM recorder sometimes hands back a file without its
+// WebM header, which no decoder can read, so on iOS this script hides WebM
+// and bb falls back to audio/mp4, the recorder Safari has always shipped.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 
 const START = 'button[aria-label="Start voice input"]';
@@ -156,6 +161,18 @@ function mount({ signal }: { signal: AbortSignal }) {
   };
 }
 
+function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+/** On iOS, makes bb record voice as audio/mp4 instead of WebM. */
+function preferMp4OnIOS() {
+  if (typeof MediaRecorder === "undefined" || !isIOS() || !MediaRecorder.isTypeSupported("audio/mp4")) return;
+  const original = MediaRecorder.isTypeSupported.bind(MediaRecorder);
+  MediaRecorder.isTypeSupported = (type: string) => !/^audio\/webm\b/i.test(type) && original(type);
+}
+
 export default definePluginApp((app) => {
+  preferMp4OnIOS();
   app.contentScripts.register({ id: "tap-to-dictate", mount });
 });
