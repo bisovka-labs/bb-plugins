@@ -1,28 +1,23 @@
-// bb-plugin-dictation-pause: pauses whatever is playing on this Mac while bb
-// records dictation, and resumes it afterwards.
+// bb-plugin-dictation-pause: while bb records dictation, the Mac you dictate on
+// goes quiet (sound muted, music paused); when recording stops, both come back.
 //
-// media-control (brew install media-control) talks to macOS Now Playing, so it
-// works for Spotify, Music, YouTube in a browser and anything else that shows
-// up in Control Center. Resume only plays what this plugin paused itself.
-// When the bb server runs elsewhere (Linux, or a Mac without media-control)
-// there is nothing to pause, so both calls do nothing.
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { promisify } from "node:util";
-import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
-import { z } from "zod";
+// The bb server may run anywhere (a Linux VPS included), so the work happens
+// in host.ts on each connected machine. The composer does not say which
+// machine it is on, so start goes to every connected Mac and host.ts acts only
+// where the keyboard or mouse was just used.
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { hostContract, rpcContract } from "./contract.js";
 
-const run = promisify(execFile);
-const MEDIA_CONTROL = "/opt/homebrew/bin/media-control";
+export { rpcContract };
 
-export const rpcContract = defineRpcContract({
-  pause: { input: z.null(), output: z.object({ paused: z.boolean() }) },
-  resume: { input: z.null(), output: z.object({ resumed: z.boolean() }) },
-});
+// The click or shortcut that starts recording reaches host.ts well within this.
+const IDLE_WINDOW_MS = 15_000;
+const CALL_TIMEOUT_MS = 10_000;
 
 export default function plugin(bb: BbPluginApi) {
-  const available = process.platform === "darwin" && existsSync(MEDIA_CONTROL);
-  let pausedByUs = false;
+  const host = bb.hosts.experimental_client({ contract: hostContract });
+  // Machines that answered "not a Mac"; cleared on reload.
+  const notMac = new Set<string>();
   // Start and stop can arrive back to back; handle them in order.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>) => {
@@ -31,28 +26,37 @@ export default function plugin(bb: BbPluginApi) {
     return next;
   };
 
-  async function isPlaying() {
-    const { stdout } = await run(MEDIA_CONTROL, ["get", "--no-artwork"], { timeout: 5000 });
-    const info = JSON.parse(stdout) as { playing?: boolean } | null;
-    return info?.playing === true;
+  async function eachMac<T extends { macos: boolean }>(call: (hostId: string) => Promise<T>) {
+    const hosts = await bb.sdk.hosts.list();
+    const targets = hosts.filter((h) => h.status === "connected" && !notMac.has(h.id));
+    const results = await Promise.allSettled(targets.map((h) => call(h.id)));
+    return results.flatMap((result, index) => {
+      const { id, name } = targets[index];
+      if (result.status === "rejected") {
+        bb.log.warn(`${name}: ${String(result.reason)}`);
+        return [];
+      }
+      if (!result.value.macos) notMac.add(id);
+      return [{ name, value: result.value }];
+    });
   }
 
+  const options = (hostId: string) => ({ hostId, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+
   bb.rpc.register(rpcContract, {
-    pause: () =>
+    start: () =>
       serial(async () => {
-        if (!available || pausedByUs || !(await isPlaying())) return { paused: false };
-        await run(MEDIA_CONTROL, ["pause"], { timeout: 5000 });
-        pausedByUs = true;
-        bb.log.info("paused playback for dictation");
-        return { paused: true };
+        const results = await eachMac((hostId) => host.call("duck", { idleWindowMs: IDLE_WINDOW_MS }, options(hostId)));
+        const ducked = results.filter((r) => r.value.ducked).map((r) => r.name);
+        if (ducked.length > 0) bb.log.info(`muted for dictation: ${ducked.join(", ")}`);
+        return { ducked };
       }),
-    resume: () =>
+    stop: () =>
       serial(async () => {
-        if (!pausedByUs) return { resumed: false };
-        pausedByUs = false;
-        await run(MEDIA_CONTROL, ["play"], { timeout: 5000 });
-        bb.log.info("resumed playback after dictation");
-        return { resumed: true };
+        const results = await eachMac((hostId) => host.call("restore", {}, options(hostId)));
+        const restored = results.filter((r) => r.value.restored).map((r) => r.name);
+        if (restored.length > 0) bb.log.info(`sound back after dictation: ${restored.join(", ")}`);
+        return { restored };
       }),
   });
 }

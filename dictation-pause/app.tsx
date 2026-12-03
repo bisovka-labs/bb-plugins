@@ -4,7 +4,7 @@
 // keyboard shortcuts and every composer in the window.
 import { useEffect } from "react";
 import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
-import type { rpcContract } from "./server";
+import type { rpcContract } from "./contract";
 
 const RECORDING = 'button[aria-label="Cancel recording"]';
 
@@ -14,7 +14,7 @@ function DictationPause() {
   useEffect(() => {
     let recording = false;
     let frame = 0;
-    const call = (method: "pause" | "resume") =>
+    const call = (method: "start" | "stop") =>
       rpc.call(method, null).catch((error: unknown) => console.warn(`[dictation-pause] ${method} failed`, error));
 
     const sync = () => {
@@ -22,7 +22,7 @@ function DictationPause() {
       const now = document.querySelector(RECORDING) !== null;
       if (now === recording) return;
       recording = now;
-      void call(now ? "pause" : "resume");
+      void call(now ? "start" : "stop");
     };
     const observer = new MutationObserver(() => {
       frame ||= requestAnimationFrame(sync);
@@ -33,7 +33,7 @@ function DictationPause() {
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      if (recording) void call("resume");
+      if (recording) void call("stop");
     };
   }, [rpc]);
 

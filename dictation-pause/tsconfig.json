@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["server.ts", "app.tsx"]
+  "include": ["server.ts", "host.ts", "contract.ts", "app.tsx"]
 }
