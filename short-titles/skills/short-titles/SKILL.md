@@ -26,6 +26,10 @@ the title: bb does not ask any service for those.
 Settings (`bb plugin config short-titles set <key> <value>`):
 
 - `baseUrl`: OpenAI-compatible endpoint ending in `/v1`; default local Ollama.
+  The plugin runs on the bb server, so `127.0.0.1` is the server's machine:
+  when the server runs elsewhere, point this at an Ollama it can reach. Ollama
+  answers 403 to a request whose Host is a hostname it doesn't trust, so use
+  the IP address. Pull the model there too (`ollama pull <model>`).
 - `model`: a small fast model; default `qwen3.5:4b`.
 - `apiKey`: secret, only for endpoints that need one.
 - `maxWords`: hard cap on words in a title; default 3.

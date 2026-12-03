@@ -32,7 +32,11 @@ test("other prompts pass through", () => {
 test("cleanTitle strips wrapping and caps the word count", () => {
   assert.equal(cleanTitle('"Красный CI".', 3), "Красный CI");
   assert.equal(cleanTitle("<think>hm</think>\nTitle: Onboarding v3\nextra", 3), "Onboarding v3");
-  assert.equal(cleanTitle("Аудит GBrain и research pipeline", 3), "Аудит GBrain и");
+  assert.equal(cleanTitle("Аудит GBrain и research pipeline", 3), "Аудит GBrain");
+  assert.equal(cleanTitle("Ответ ментору о работе", 3), "Ответ ментору");
+  assert.equal(cleanTitle("Плановая проверка «Дневника»", 3), "Плановая проверка Дневника");
+  assert.equal(cleanTitle("State of the art", 3), "State");
+  assert.equal(cleanTitle("Tribute: подписки интенсива", 3), "Tribute: подписки интенсива");
   assert.equal(cleanTitle("«Короткие названия»", 2), "Короткие названия");
   assert.equal(cleanTitle("  \n ", 3), "");
 });

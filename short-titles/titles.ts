@@ -44,5 +44,20 @@ export function cleanTitle(raw: string, maxWords: number): string {
     .replace(EDGES, "")
     .split(/\s+/u)
     .filter(Boolean);
-  return words.slice(0, maxWords).join(" ").replace(/[.:;,\-–—]+$/u, "");
+  const kept = words.slice(0, maxWords);
+  // A cut at the word cap can end on "и", "в", "of": drop such dangling words.
+  while (kept.length > 1 && DANGLING.has(kept[kept.length - 1].toLowerCase().replace(/[.:;,]+$/u, ""))) {
+    kept.pop();
+  }
+  return kept.join(" ").replace(QUOTES, "").replace(/[.:;,\-–—+&]+$/u, "").trim();
 }
+
+// Quotes inside a title are noise, and a cut often leaves one unpaired.
+const QUOTES = /["«»“”„]/gu;
+
+const DANGLING = new Set([
+  "и", "или", "а", "но", "в", "во", "на", "о", "об", "обо", "с", "со", "к", "ко", "по", "для", "из",
+  "от", "у", "за", "до", "при", "про", "под", "над", "без", "через", "как", "что", "не",
+  "and", "or", "of", "the", "a", "an", "for", "to", "in", "on", "with", "by", "at", "from", "vs",
+  "&", "+", "-", "–", "—",
+]);
