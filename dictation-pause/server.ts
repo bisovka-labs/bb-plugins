@@ -4,7 +4,8 @@
 // The bb server may run anywhere (a Linux VPS included), so the work happens
 // in host.ts on each connected machine. The composer does not say which
 // machine it is on, so start goes to every connected Mac and host.ts acts only
-// where the keyboard or mouse was just used.
+// where the keyboard or mouse was just used. Every Mac is kept warm, so the
+// mute does not wait for a worker to start.
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { hostContract, rpcContract } from "./contract.js";
 
@@ -13,6 +14,8 @@ export { rpcContract };
 // The click or shortcut that starts recording reaches host.ts well within this.
 const IDLE_WINDOW_MS = 15_000;
 const CALL_TIMEOUT_MS = 10_000;
+// Re-warm often enough to catch reconnected Macs and restarted daemons.
+const WARM_EVERY_MS = 2 * 60 * 1000;
 
 export default function plugin(bb: BbPluginApi) {
   const host = bb.hosts.experimental_client({ contract: hostContract });
@@ -42,6 +45,22 @@ export default function plugin(bb: BbPluginApi) {
   }
 
   const options = (hostId: string) => ({ hostId, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+
+  const warm = (hostId: string) => host.call("warm", {}, options(hostId)).then((r) => r.macos || notMac.add(hostId));
+  const warmAll = () => {
+    void bb.sdk.hosts
+      .list()
+      .then((hosts) => Promise.allSettled(hosts.filter((h) => h.status === "connected" && !notMac.has(h.id)).map((h) => warm(h.id))))
+      .catch((error: unknown) => bb.log.warn(`warm failed: ${String(error)}`));
+  };
+  const firstWarm = setTimeout(warmAll, 1000);
+  const rewarm = setInterval(warmAll, WARM_EVERY_MS);
+  const unsubscribeExit = host.experimental_onWorkerExit(({ hostId }) => void warm(hostId).catch(() => {}));
+  bb.onDispose(() => {
+    clearTimeout(firstWarm);
+    clearInterval(rewarm);
+    unsubscribeExit();
+  });
 
   bb.rpc.register(rpcContract, {
     start: () =>

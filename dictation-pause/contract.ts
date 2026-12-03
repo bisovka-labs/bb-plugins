@@ -17,6 +17,11 @@ const duckResult = z
 
 /** server.ts → host.ts, sent to every connected machine. */
 export const hostContract = defineRpcContract({
+  // Start the volume helper and keep the worker running, so duck is instant.
+  warm: {
+    input: z.object({}).strict(),
+    output: z.object({ macos: z.boolean() }).strict(),
+  },
   // Mute sound and pause playback, but only on the Mac someone is using right now.
   duck: {
     input: z.object({ idleWindowMs: z.number().int().min(1000).max(120_000) }).strict(),

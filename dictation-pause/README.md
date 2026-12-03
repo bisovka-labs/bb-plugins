@@ -7,8 +7,9 @@ stays muted, and only music this plugin paused starts again.
 
 ## How it works
 
-- `app.tsx` watches every composer for bb's "Cancel recording" button, so the
-  mic button, shortcuts and every window count.
+- `app.tsx` mutes on the click on the mic button itself, then follows bb's
+  "Cancel recording" button, so shortcuts and every window count too. If a
+  click does not turn into a recording within 5 seconds, the sound comes back.
 - `server.ts` sends `start`/`stop` to every connected machine through the
   plugin's host entry. The bb server can run anywhere, a Linux VPS included.
 - `host.ts` acts only on a Mac whose keyboard or mouse was used in the last
@@ -16,6 +17,9 @@ stays muted, and only music this plugin paused starts again.
   output with `osascript` and records what it changed in the plugin's data
   directory, so `stop` undoes exactly that. Machines that are not Macs answer
   "not a Mac" and are skipped from then on.
+- To be instant, each Mac keeps one `osascript` running that takes commands on
+  stdin (about 2 ms instead of 150 ms per call), and the server keeps every
+  Mac's plugin worker alive, re-warming it every 2 minutes.
 
 ## Requirements
 
