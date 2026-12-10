@@ -909,6 +909,33 @@ html:is([data-duo-layout], [data-duo-compact], [data-duo-bars]) form[data-prompt
   height: 40px;
 }
 
+/*
+ * Narrow phone: bb's model button shrinks to a few pixels when the row is full
+ * of plugin buttons, and its icon and chevron spill under the next button
+ * («×2» overlapped). Here it is the icon and chevron only, never
+ * narrower than them, and the row wraps to a second line instead.
+ */
+@media (max-width: 560px) {
+  html:is([data-duo-layout], [data-duo-compact], [data-duo-bars]) form[data-promptbox] [data-promptbox-standard-actions] {
+    min-width: min-content;
+  }
+
+  html:is([data-duo-layout], [data-duo-compact], [data-duo-bars]) form[data-promptbox] button[aria-label^="Provider, model"] .truncate {
+    display: none;
+  }
+}
+
+/*
+ * Under the message box bb keeps the project and machine names at full width,
+ * so a long «MacBook Pro — User · Project checkout» runs under «Full Access»
+ * Let them shrink; their own label already ends in «…».
+ */
+html:is([data-duo-layout], [data-duo-compact], [data-duo-bars]) :is(button[aria-label="Machine"], button[aria-label^="Project:"]) {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
 /* Text on the narrow poses matches the open screen: 15, list 15 and 13, the box 16. */
 html:is([data-duo-compact], [data-duo-bars]) :is([data-message-column], [data-markdown-preview]) {
   font-size: var(--duo-body);
@@ -928,27 +955,71 @@ html:is([data-duo-compact], [data-duo-bars]) [data-sidebar="group-label"] {
 
 /* ---------- Closed (narrow) with the side strip ---------- */
 
-/* Below the clock and the outer camera, where Telegram's Back sits. */
+/*
+ * Below the clock, the network ring and a Live Activity. With a Live Activity
+ * (a workout timer) iOS stacks the pill, the bell, the clock and the ring down
+ * to about 245pt of the closed Duo's strip, so 180 left Back under the clock
+ * (checked on screenshots with a workout running).
+ */
 html[data-duo-compact][data-duo-strip] {
-  --duo-strip-top: 180px;
+  --duo-strip-top: 256px;
 }
 
-/* The content stays beside the strip, never under the clock or the camera. */
+/* Buttons app.ts lets go of when the strip is too short for them all (the keyboard is up). */
+html[data-duo-strip] [data-duo-dock] button[data-duo-squeezed],
+html[data-duo-strip] [data-duo-dock] > div[data-duo-squeezed] {
+  display: none !important;
+}
+
+/*
+ * «Показ работы» opens a page, picture or video over everything (inset: 0).
+ * Its title, «Поделиться» and ✕ went under the strip; the viewer keeps its dark
+ * backdrop there and draws its content beside it.
+ */
+html[data-duo-strip]:not([data-duo-column]):not([data-duo-strip-left]) [data-pokaz-prosmotr] {
+  padding-right: var(--duo-strip) !important;
+}
+
+html[data-duo-strip][data-duo-strip-left] [data-pokaz-prosmotr] {
+  padding-left: var(--duo-strip) !important;
+}
+
+/*
+ * The content stays beside the strip and reaches a little into it, up to 8pt
+ * short of the round buttons, as close to the strip as it goes:
+ * 91pt strip, 48pt circles in its middle → about 13pt of it go to the text.
+ */
+html[data-duo-compact] {
+  --duo-strip-reach: max(0px, calc((var(--duo-strip) - var(--duo-orb, 48px)) / 2 - 8px));
+  --duo-content-room: calc(100vw - var(--duo-strip) + var(--duo-strip-reach));
+}
+
 html[data-duo-compact] [data-testid="app-layout-root"] {
-  width: calc(100% - var(--duo-strip)) !important;
+  width: var(--duo-content-room) !important;
 }
 
 html[data-duo-compact][data-duo-strip-left] [data-testid="app-layout-root"] {
-  margin-left: var(--duo-strip);
+  margin-left: calc(var(--duo-strip) - var(--duo-strip-reach));
+}
+
+/*
+ * bb now pads its own panes by env(safe-area-inset-*) too, once the app's
+ * WebView reports the strip there. The room above already leaves the strip out,
+ * so that second padding only doubled the empty band (91pt on the closed Duo).
+ */
+html[data-duo-compact] [data-testid="app-layout-root"] :is([data-app-content-shell], [data-sidebar="sidebar"]),
+html[data-duo-compact] [role="dialog"][data-side="left"] [data-sidebar="sidebar"] {
+  padding-right: 0 !important;
+  padding-left: 0 !important;
 }
 
 html[data-duo-compact] div:has(> [role="dialog"][data-side="left"]) {
   /* bb's phone list is min(86vw, 360px), set inline; here it fills the room beside the strip */
-  --sidebar-width-mobile: calc(100vw - var(--duo-strip)) !important;
+  --sidebar-width-mobile: var(--duo-content-room) !important;
 }
 
 html[data-duo-compact] [role="dialog"][data-side="left"] {
-  width: calc(100vw - var(--duo-strip)) !important;
+  width: var(--duo-content-room) !important;
   max-width: none !important;
 }
 
@@ -961,8 +1032,11 @@ html[data-duo-compact][data-duo-list] [data-duo-dock] > div[data-duo-dock-group=
   display: none !important;
 }
 
-/* The closed phone on its side is short: the thread's buttons start higher so they clear the tabs. */
-@media (max-height: 560px) {
+/*
+ * The closed phone on its side is short: the thread's buttons start higher so they clear the tabs.
+ * Only on its side: upright with the keyboard up is short too, but its clock still sits up top.
+ */
+@media (max-height: 560px) and (min-width: 560px) {
   html[data-duo-compact][data-duo-strip] {
     --duo-strip-top: 96px;
     --tg-gap: 8px;
@@ -970,7 +1044,7 @@ html[data-duo-compact][data-duo-list] [data-duo-dock] > div[data-duo-dock-group=
 }
 
 html[data-duo-compact][data-duo-strip-left] [role="dialog"][data-side="left"] {
-  left: var(--duo-strip) !important;
+  left: calc(var(--duo-strip) - var(--duo-strip-reach)) !important;
 }
 
 /* The list's icon rail goes, as in the open strip: its places are in the dock and More. */
@@ -1084,4 +1158,16 @@ html[data-duo-column][data-duo-compact] [data-duo-dock] {
 html[data-duo-column][data-duo-compact] [data-duo-dock] > div {
   position: static;
   translate: none;
+}
+
+/*
+ * The Duo upright, bent like a laptop. app.ts sets html[data-duo-laptop]
+ * on the open-upright screen when the keyboard is up or the dock's Laptop
+ * button is on, and measures --duo-laptop-space: the room under the composer
+ * that lifts it to just below the fold. The timeline ends where the footer
+ * starts, so the conversation keeps the top half.
+ */
+html[data-duo-laptop] [data-thread-window] [data-scroll-footer] {
+  padding-bottom: var(--duo-laptop-space, 0px);
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.2));
 }

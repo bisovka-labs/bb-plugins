@@ -45,6 +45,21 @@ const BACK = "data-duo-back";
 const COLUMN = "data-duo-column";
 const COLUMN_PX = 72;
 const COLUMN_MIN_PX = 560;
+const SQUEEZED = "data-duo-squeezed";
+// The open Duo upright, bent like a small laptop: the top half is the screen,
+// the bottom half the keyboard. LAPTOP lifts the composer to the fold:
+// the timeline keeps the top half, the composer and keyboard the bottom one.
+// The bb app is a WKWebView, where Apple doesn't expose the fold (Device
+// Posture and Viewport Segments are Safari-only feature flags in 27.1), so
+// the mode turns on by itself when the keyboard is up, from the dock's Laptop
+// button for good, and from the posture API if a WebView ever reports it.
+const LAPTOP = "data-duo-laptop";
+const LAPTOP_KEY = "duo-layout:laptop";
+const FOLD_GAP_PX = 14; // half the hinge band the composer keeps clear of
+const KEYBOARD_PX = 150; // the visible height lost before it counts as a keyboard
+const FOOTER = "[data-thread-window] [data-scroll-footer]";
+// What goes first when the strip is short; New thread stays.
+const SQUEEZE_ORDER = ["Laptop", "Archive thread", "Right panel", "Todo", "More", "Threads", "Thread actions", "Back"];
 const TOUCH = "(pointer: coarse)";
 // The Duo's screens are close to square: 466 x 678 pt folded, 669 x 951 pt
 // open (both about 0.7). An ordinary iPhone is about 0.46, so a narrow touch
@@ -81,6 +96,8 @@ const ICONS = {
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   todo: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  laptop:
+    '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>',
   compose:
     '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
 };
@@ -190,6 +207,27 @@ function openMenu(trigger: HTMLElement | null) {
   );
 }
 
+/**
+ * Архив в колонке справа сразу пишет ретро и архивирует, как
+ * кнопка нашего плагина «Закрыть чат». Плагин принимает событие (preventDefault);
+ * без него (выключен, не на чате) — простой архив bb, как раньше.
+ */
+function closeThread() {
+  // После отправки — сразу на главный экран со списком чатов.
+  // «Закрыть чат» (0.8.2+) зовёт afterSend только при успешной отправке, не
+  // в чате постоянного агента; там экран остаётся на месте.
+  const event = new CustomEvent("bb-zakryt-chat:close", { cancelable: true, detail: { afterSend: showThreads } });
+  window.dispatchEvent(event);
+  if (!event.defaultPrevented) find(ARCHIVE)?.click();
+}
+
+/** Главный экран с чатами: из «Задач» и прочего — домой, дома — открыть список (не закрыть). */
+function showThreads() {
+  const home = railButton("Home");
+  if (home && home.getAttribute("aria-current") !== "page") home.click();
+  else if (!listOpen()) toggleSidebar();
+}
+
 function togglePanel() {
   (panelOpen() ? panelToggle("Hide") : panelToggle("Show"))?.click();
 }
@@ -249,6 +287,31 @@ function moreTargets() {
   return settings ? [...rail, settings] : rail;
 }
 
+function readLaptop() {
+  try {
+    return window.localStorage.getItem(LAPTOP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeLaptop(on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(LAPTOP_KEY, "1");
+    else window.localStorage.removeItem(LAPTOP_KEY);
+  } catch {
+    // Private mode: the choice lasts until the page reloads.
+  }
+}
+
+/** The fold from the posture APIs, when the WebView has them: [top segment's bottom, bottom segment's top]. */
+function reportedFold(): [number, number] | null {
+  const segments = (window as { viewport?: { segments?: DOMRect[] | null } }).viewport?.segments;
+  if (!Array.isArray(segments) || segments.length !== 2) return null;
+  const [a, b] = [...segments].sort((x, y) => x.top - y.top);
+  return b.top >= a.bottom && Math.abs(a.left - b.left) < 1 ? [a.bottom, b.top] : null;
+}
+
 function mount({ signal }: { signal: AbortSignal }) {
   if (!duoShaped()) return;
   const root = document.documentElement;
@@ -301,6 +364,18 @@ function mount({ signal }: { signal: AbortSignal }) {
     }
     return div;
   };
+  let laptopForced = readLaptop();
+  const laptopItem: DockItem = {
+    label: "Laptop",
+    icon: ICONS.laptop,
+    run: () => {
+      laptopForced = !laptopForced;
+      writeLaptop(laptopForced);
+      sync();
+    },
+    present: () => root.hasAttribute(COLUMN) && onThread(),
+    pressed: () => laptopForced,
+  };
   const route = (label: string) => () => railButton(label)?.getAttribute("aria-current") === "page";
   const moreItem: DockItem = {
     label: "More",
@@ -332,8 +407,9 @@ function mount({ signal }: { signal: AbortSignal }) {
       "thread",
       back(),
       { label: "Right panel", icon: ICONS.panel, run: togglePanel, present: () => !!(find(PANEL) || find(THREAD_MENU)), pressed: panelOpen },
-      { label: "Archive thread", icon: ICONS.archive, run: () => find(ARCHIVE)?.click(), present: () => !!find(ARCHIVE) },
+      { label: "Archive thread", icon: ICONS.archive, run: closeThread, present: () => !!find(ARCHIVE) },
       { label: "Thread actions", icon: ICONS.more, run: () => openMenu(find(THREAD_MENU)), present: () => !!find(THREAD_MENU) },
+      laptopItem,
     ),
     group(
       "tabs",
@@ -381,7 +457,7 @@ function mount({ signal }: { signal: AbortSignal }) {
       for (const p of ["top", "left", "width", "height"]) theirs.style.removeProperty(p);
       return;
     }
-    const key = [...dock.querySelectorAll("button")].map((b) => (b.hidden ? 0 : 1)).join("");
+    const key = [...dock.querySelectorAll("button")].map((b) => (b.hidden || b.hasAttribute(SQUEEZED) ? 0 : 1)).join("");
     if (!force && pinned?.el === theirs && pinned.key === key) return;
     pinned = { el: theirs, key };
     const r = ours.getBoundingClientRect();
@@ -390,6 +466,74 @@ function mount({ signal }: { signal: AbortSignal }) {
     theirs.style.setProperty("left", `${r.left}px`, "important");
     theirs.style.setProperty("width", `${r.width}px`, "important");
     theirs.style.setProperty("height", `${r.height}px`, "important");
+  };
+
+  // The strip holds the thread's buttons from under the clock down, and the
+  // tabs and New thread from the bottom up. When the screen is too short for
+  // both (the keyboard is up, a Live Activity under the clock), the dock lets
+  // buttons go in this order until nothing overlaps, instead of piling them up
+  // under the clock. Each of them is also in bb's ⋯ menu or the list.
+  let fitKey = "";
+  const fit = (force = false) => {
+    const visible = (b: HTMLElement) => !b.hidden && !b.closest("[hidden]");
+    const key = [
+      root.hasAttribute(STRIP) && !root.hasAttribute(COLUMN) && !root.hasAttribute(BARS),
+      window.innerHeight,
+      ...[...dock.querySelectorAll<HTMLElement>("button")].map((b) => (b.hidden ? 0 : 1)),
+    ].join();
+    if (!force && key === fitKey) return;
+    fitKey = key;
+    for (const el of dock.querySelectorAll(`[${SQUEEZED}]`)) el.removeAttribute(SQUEEZED);
+    if (!root.hasAttribute(STRIP) || root.hasAttribute(COLUMN) || root.hasAttribute(BARS)) return;
+    const top = parseFloat(getComputedStyle(root).getPropertyValue("--duo-strip-top")) || 0;
+    const groupOf = (name: string) => dock.querySelector<HTMLElement>(`[data-duo-dock-group="${name}"]`);
+    const shown = (g: HTMLElement | null) =>
+      !!g && !g.hidden && [...g.querySelectorAll<HTMLElement>("button")].some((b) => visible(b) && !b.hasAttribute(SQUEEZED));
+    const overlaps = () => {
+      const thread = groupOf("thread");
+      const ceiling = shown(thread) ? thread!.getBoundingClientRect().bottom + 8 : top;
+      const lower = (["tabs", "compose"] as const).map(groupOf).filter(shown);
+      return lower.length > 0 && Math.min(...lower.map((g) => g!.getBoundingClientRect().top)) < ceiling;
+    };
+    for (const label of SQUEEZE_ORDER) {
+      if (!overlaps()) break;
+      const button = [...dock.querySelectorAll<HTMLElement>(`[data-duo-dock-group]:not([data-duo-dock-group="bar"]) button[aria-label="${label}"]`)].find(visible);
+      if (!button) continue;
+      button.setAttribute(SQUEEZED, "");
+      const g = button.parentElement!;
+      if (!shown(g)) g.setAttribute(SQUEEZED, "");
+    }
+  };
+
+  // Laptop: the composer's footer grows from below until its top sits just
+  // under the fold, so the composer starts in the bottom half and the keyboard
+  // opens under it. The space goes under the composer (padding-bottom), and the
+  // timeline, which ends where the sticky footer starts, keeps the top half.
+  let fullHeight = 0;
+  let fullWidth = 0;
+  let footerSeen: Element | null = null;
+  let space = 0;
+  const footerSize = new ResizeObserver(() => placeFooter());
+  signal.addEventListener("abort", () => footerSize.disconnect());
+  const placeFooter = () => {
+    const footer = document.querySelector<HTMLElement>(FOOTER);
+    if (footer !== footerSeen) {
+      footerSize.disconnect();
+      footerSeen = footer;
+      if (footer) footerSize.observe(footer);
+    }
+    if (!footer || !root.hasAttribute(LAPTOP)) {
+      if (space) root.style.removeProperty("--duo-laptop-space");
+      space = 0;
+      return;
+    }
+    const fold = reportedFold();
+    const line = fold ? fold[1] + 4 : fullHeight / 2 + FOLD_GAP_PX;
+    const naturalTop = footer.getBoundingClientRect().top + space;
+    const next = Math.max(0, Math.round(naturalTop - line));
+    if (Math.abs(next - space) < 2) return;
+    space = next;
+    root.style.setProperty("--duo-laptop-space", `${space}px`);
   };
 
   // The right panel is an inspector column: opening it hides the sidebar,
@@ -433,6 +577,8 @@ function mount({ signal }: { signal: AbortSignal }) {
       if (g.hidden !== hidden) g.hidden = hidden;
     }
     followPanel();
+    fit(force);
+    placeFooter();
     pinThreadMenu(force);
     const barBack = dock.querySelector<HTMLElement>('[data-duo-dock-group="bar"] button');
     const showsBack = root.hasAttribute(BARS) && !!barBack && !barBack.hidden;
@@ -462,8 +608,16 @@ function mount({ signal }: { signal: AbortSignal }) {
     const onLeft = right < STRIP_MIN_PX && left >= STRIP_MIN_PX;
     const narrow = !wide && touch;
     const realStrip = right >= STRIP_MIN_PX || onLeft;
+    // The screen's own height, kept while the keyboard takes part of it (the
+    // upright screen stays upright under the keyboard); a turn or an unfold
+    // changes the width and starts over.
+    if (window.innerWidth !== fullWidth) {
+      fullWidth = window.innerWidth;
+      fullHeight = 0;
+    }
+    fullHeight = Math.max(fullHeight, window.innerHeight);
     const column =
-      narrow && !realStrip && window.innerWidth >= COLUMN_MIN_PX && window.innerHeight > window.innerWidth;
+      narrow && !realStrip && window.innerWidth >= COLUMN_MIN_PX && fullHeight > window.innerWidth;
     const strip = realStrip || column;
     root.toggleAttribute(STRIP, strip);
     root.toggleAttribute(STRIP_LEFT, onLeft);
@@ -473,6 +627,10 @@ function mount({ signal }: { signal: AbortSignal }) {
     root.style.setProperty("--duo-strip", `${column ? COLUMN_PX : onLeft ? left : right}px`);
     root.style.setProperty("--duo-inset-bottom", `${bottom}px`);
     root.style.setProperty("--duo-inset-top", `${top}px`);
+    const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+    const keyboard = seen < fullHeight - KEYBOARD_PX;
+    const folded = window.matchMedia("(device-posture: folded)").matches || !!reportedFold();
+    root.toggleAttribute(LAPTOP, column && onThread() && (laptopForced || keyboard || folded));
     refresh(true);
   };
   sync();
@@ -486,6 +644,17 @@ function mount({ signal }: { signal: AbortSignal }) {
   };
   window.addEventListener("resize", later, { signal });
   window.addEventListener("orientationchange", later, { signal });
+  // The keyboard shrinks the visual viewport, not always the window.
+  window.visualViewport?.addEventListener("resize", later, { signal });
+  (navigator as { devicePosture?: EventTarget }).devicePosture?.addEventListener("change", later, { signal });
+  // Opening another thread or the home page turns Laptop on or off.
+  let path = location.pathname;
+  const routeTimer = window.setInterval(() => {
+    if (location.pathname === path) return;
+    path = location.pathname;
+    sync();
+  }, 500);
+  signal.addEventListener("abort", () => window.clearInterval(routeTimer));
   // The app pushes new insets on rotation and when the bars change.
   const unsubscribe = native()?.subscribe?.((event) => {
     if ((event as { type?: unknown })?.type === "safe-area") later();
@@ -602,8 +771,10 @@ function mount({ signal }: { signal: AbortSignal }) {
     root.removeAttribute(COLUMN);
     root.removeAttribute(BARS);
     root.removeAttribute(BACK);
+    root.removeAttribute(LAPTOP);
     root.removeAttribute("data-duo-list");
-    for (const name of ["--duo-strip", "--duo-inset-bottom", "--duo-inset-top"]) root.style.removeProperty(name);
+    for (const el of dock.querySelectorAll(`[${SQUEEZED}]`)) el.removeAttribute(SQUEEZED);
+    for (const name of ["--duo-strip", "--duo-inset-bottom", "--duo-inset-top", "--duo-laptop-space"]) root.style.removeProperty(name);
   };
 }
 
