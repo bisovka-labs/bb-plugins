@@ -92,7 +92,7 @@
     {
       "id": "copy-code",
       "displayName": "Copy Code",
-      "description": "Tap any inline code in a bb chat message (a link, a command, a path) to copy it to the clipboard.",
+      "description": "Tap any inline code in a bb chat message (a link, a command, a path) to copy it to the clipboard; long lines in code blocks wrap by default.",
       "icon": "ClipboardCopy",
       "author": {
         "name": "Eugene Bisovka",

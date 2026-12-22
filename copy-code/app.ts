@@ -2,11 +2,21 @@
 // a command, a path in backticks) to copy its text. Code blocks (`pre > code`)
 // keep bb's own copy button, and code inside links or editors is left alone.
 // A selection drag still selects text: only a plain click copies.
+// Code blocks also wrap long lines by default. bb keeps that toggle in
+// per-block state that always starts off, so CSS inverts its meaning:
+// untouched (aria-pressed=false) wraps, pressed scrolls sideways.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 
 const CODE = "code:not(pre code):not(a code):not([contenteditable] code)";
 const COPIED = "data-copy-code";
+const HEADER = "[data-clipboard-ignore]";
+const WRAP = `button[aria-label="Wrap lines"]`;
+const wrapState = (pressed: boolean) => `:has(> ${HEADER} ${WRAP}[aria-pressed="${pressed}"]) > pre.bb-code-highlight`;
 const CSS = `
+${wrapState(false)} { white-space: pre-wrap; overflow-wrap: anywhere; }
+${wrapState(true)} { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+${HEADER} ${WRAP}[aria-pressed="false"] { color: var(--foreground); }
+${HEADER} ${WRAP}[aria-pressed="true"]:not(:hover) { color: var(--muted-foreground); }
 ${CODE} { cursor: copy; -webkit-tap-highlight-color: transparent; transition: background-color 0.15s, color 0.15s; }
 ${CODE}:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 25%, transparent); }
 code[${COPIED}] { background-color: color-mix(in oklab, #22c55e 28%, transparent) !important; }

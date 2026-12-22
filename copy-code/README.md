@@ -8,4 +8,8 @@ from a phone.
 Code blocks keep bb's own copy button; inline code inside links and editors is
 left alone. Dragging to select text still selects; only a plain tap copies.
 
+Long lines in code blocks wrap by default, so the whole text is visible without
+scrolling sideways. bb's «Wrap lines» button still works per block: press it to
+switch that block to one-line scrolling, press again to wrap.
+
 No settings, no commands.
