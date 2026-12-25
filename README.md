@@ -71,10 +71,13 @@ after every bb update.
 
 `attachment-limit.py` raises the attachment limit from 35 MB to 2 GiB so videos
 attach. `install.sh` also registers `video-cleanup/video-cleanup.py`, which
-every six hours deletes attached videos older than 7 days (both bb's copy and
-the agent's copy; voice recordings are kept). Put another number of days in
-`~/.bb/patches/video-cleanup/video-cleanup.days`; `--dry-run` lists without
-deleting.
+every six hours deletes both bb's copy and the agent's copy of videos
+older than 7 days. Cleanup requires `ffprobe` and skips voice
+recordings, including those with cover art. Use `--dry-run` to preview deletions.
+
+To change the retention period, put the number of days in
+`~/.bb/patches/video-cleanup/video-cleanup.days`. Fractions are allowed.
+Zero makes videos eligible immediately. A negative or invalid value stops cleanup.
 
 ## License
 
