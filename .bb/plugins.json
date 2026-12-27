@@ -12,6 +12,10 @@
       "source": "./blur-titles"
     },
     {
+      "name": "claude-projects",
+      "source": "./claude-projects"
+    },
+    {
       "name": "context-folder",
       "source": "./context-folder"
     },

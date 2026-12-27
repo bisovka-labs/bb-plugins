@@ -35,6 +35,7 @@ scripts/install.sh todo openui  # only these
 | --- | --- |
 | `agent-stats` | Shareable story cards with your agent sessions and tokens. |
 | `blur-titles` | Sidebar button that blurs thread titles for screenshots. |
+| `claude-projects` | Claude Projects (coordinator and threads) in the sidebar, in bb's own browser panel. |
 | `context-folder` | Attach an extra folder or bb project to a message as context. |
 | `copy-code` | Tap inline code in a chat message to copy it; code blocks wrap long lines by default. |
 | `copy-file` | Copy file button in the file viewer (macOS clipboard). |
